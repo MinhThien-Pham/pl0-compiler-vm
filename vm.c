@@ -150,66 +150,48 @@ int main(int argc, char *argv[])
                     SP++;
                 }
                 break;
+
             case 5: // Equality comparison
                 strcpy(OPCODE_NAME, "EQL");
-                if (PAS[SP + 1] == PAS[SP])
-                {
-                    PAS[SP + 1] = 1;
-                }
-                else
-                    PAS[SP + 1] = 0;
+                PAS[SP + 1] = (PAS[SP + 1] == PAS[SP]) ? 1 : 0;
                 SP++;
                 break;
+
             case 6: // Inequality comparison
                 strcpy(OPCODE_NAME, "NEQ");
-                if (PAS[SP + 1] != PAS[SP])
-                {
-                    PAS[SP + 1] = 1;
-                }
-                else
-                    PAS[SP + 1] = 0;
+                PAS[SP + 1] = (PAS[SP + 1] != PAS[SP]) ? 1 : 0;
                 SP++;
                 break;
+
             case 7: // Less than comparison
                 strcpy(OPCODE_NAME, "LSS");
-                if (PAS[SP + 1] < PAS[SP])
-                {
-                    PAS[SP + 1] = 1;
-                }
-                else
-                    PAS[SP + 1] = 0;
+                PAS[SP + 1] = (PAS[SP + 1] < PAS[SP]) ? 1 : 0;
                 SP++;
                 break;
+
             case 8: // Less or equal comparison
                 strcpy(OPCODE_NAME, "LEQ");
-                if (PAS[SP + 1] <= PAS[SP])
-                {
-                    PAS[SP + 1] = 1;
-                }
-                else
-                    PAS[SP + 1] = 0;
+                PAS[SP + 1] = (PAS[SP + 1] <= PAS[SP]) ? 1 : 0;
                 SP++;
                 break;
+
             case 9: // Greater than comparison
                 strcpy(OPCODE_NAME, "GTR");
-                if (PAS[SP + 1] > PAS[SP])
-                {
-                    PAS[SP + 1] = 1;
-                }
-                else
-                    PAS[SP + 1] = 0;
+                PAS[SP + 1] = (PAS[SP + 1] > PAS[SP]) ? 1 : 0;
                 SP++;
                 break;
+
             case 10: // Greater or equal comparison
                 strcpy(OPCODE_NAME, "GEQ");
-                if (PAS[SP + 1] >= PAS[SP])
-                {
-                    PAS[SP + 1] = 1;
-                }
-                else
-                    PAS[SP + 1] = 0;
+                PAS[SP + 1] = (PAS[SP + 1] >= PAS[SP]) ? 1 : 0;
                 SP++;
                 break;
+
+            case 11: // Even
+                strcpy(OPCODE_NAME, "EVEN");
+                PAS[SP] = (PAS[SP] % 2 == 0) ? 1 : 0;
+                break;
+
             default:
                 break;
             }
