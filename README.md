@@ -276,11 +276,11 @@ Assembly Code:
 
 Symbol Table:
 
-  Kind |       Name |    Val |  Level | Address |   Mark
+Kind |       Name |    Val |  Level | Address |   Mark
 --------------------------------------------------------
-     1 |       five |      5 |      0 |      0 |      1
-     2 |          x |      0 |      0 |      3 |      1
-     2 |          y |      0 |      0 |      4 |      1
+   1 |       five |      5 |      0 |      0 |      1
+   2 |          x |      0 |      0 |      3 |      1
+   2 |          y |      0 |      0 |      4 |      1
 
 ## Notes
 
