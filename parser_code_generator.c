@@ -237,7 +237,7 @@ void block()
     int jmpIdx = -1;
     if(this_lex_level > 0){
         emit(JMP, 0, 0);               // emit JMP with placeholder
-        jmpIdx = code_index - 1;        // store index of JMP instruction to main program
+        jmpIdx = code_index - 1;        // store index of JMP instruction to backpatch later
     }
 
     const_declaration();             // process const declarations
@@ -248,7 +248,7 @@ void block()
         main_start_addr = code_index * 3;
 
     if(this_lex_level > 0 && jmpIdx != -1)
-        code[jmpIdx].M = code_index * 3; // backpatch JMP instruction to main program
+        code[jmpIdx].M = code_index * 3; // backpatch JMP instruction to jump to after declarations
 
     emit(INC, 0, 3 + numVars);
 
