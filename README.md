@@ -285,8 +285,3 @@ Symbol Table:
 ```
 
 ---
-
-## Notes
-
-- `.exe` and `.txt` build artifacts (like `tokens.txt`, `elf.txt`) are ignored via `.gitignore`; only the C source and core project files are tracked.
-- This project was implemented as a course assignment, but the structure is clean enough to extend with more language features (arrays, parameters, booleans, etc.) or optimizations in the future.
