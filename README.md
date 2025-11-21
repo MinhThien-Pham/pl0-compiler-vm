@@ -1,223 +1,239 @@
-PL/0 Compiler & Virtual Machine
+# PL/0 Compiler & Virtual Machine
 
 A small PL/0-style compiler and stack-based virtual machine written in C.
 
 The pipeline is:
 
-lex.c – lexical analyzer
-
-parser_code_generator.c – recursive-descent parser + code generator
-
-vm.c – PM/0-style virtual machine
+1. `lex.c` – lexical analyzer  
+2. `parser_code_generator.c` – recursive-descent parser + code generator  
+3. `vm.c` – PM/0-style virtual machine  
 
 The project reads a PL/0-like source program and executes it end-to-end.
 
-Features
-1. Lexer (lex.c)
+---
+
+## Features
+
+### Lexer (`lex.c`)
 
 Hand-written lexical analyzer (no tools like flex).
 
-Recognizes:
+**Recognizes:**
 
-Identifiers and integers
+- Identifiers and integers
+- Reserved words:  
+  `begin end if then else fi while do call const var procedure read write even`
+- Symbols / operators:  
+  `+ - * / = <> <= >= ( ) , ; . :=`
 
-Reserved words:
-begin end if then else fi while do call const var procedure read write even
+**Language constraints:**
 
-Symbols/operators:
-+ - * / = <> <= >= ( ) , ; . :=
+- Identifiers up to **11** characters  
+- Numbers up to **5** digits  
 
-Enforces language constraints:
+**Handles:**
 
-Identifiers up to 11 characters
+- Whitespace and newlines  
+- C-style comments: `/* ... */`  
 
-Numbers up to 5 digits
+**Output:**
 
-Handles:
+- Writes a compact token stream to `tokens.txt`, e.g.:
+  - `2 name` for identifiers (`identsym`)
+  - `3 123` for numbers (`numbersym`)
+  - Single integers for punctuation / keywords (e.g., `20` = `beginsym`)
 
-Whitespace and newlines
+**Lexical errors:**
 
-C-style comments /* ... */
+- On invalid symbols, identifier-too-long, or number-too-long, emits a `skipsym` token
+- The parser treats that as:  
+  `Error: Scanning error detected by lexer (skipsym present)`
 
-Outputs a compact token stream to tokens.txt in the form:
+---
 
-2 name for identifiers (identsym)
-
-3 123 for numbers (numbersym)
-
-Single integers for punctuation/keywords (e.g., 20 = beginsym)
-
-On lexical errors (invalid symbol, identifier too long, number too long), emits a skipsym token and supports a unified parser error:
-
-Error: Scanning error detected by lexer (skipsym present)
-
-2. Parser + Code Generator (parser_code_generator.c)
+### Parser + Code Generator (`parser_code_generator.c`)
 
 Recursive-descent parser implementing a PL/0-style grammar:
 
-program, block
+- `program`, `block`
+- `const` / `var` / `procedure` declarations
+- `statement`, `condition`, `expression`, `term`, `factor`
 
-const / var / procedure declarations
+**Symbol table:**
 
-statement, condition, expression, term, factor
+Each entry stores:
 
-Builds a symbol table with:
+- `kind` – `1 = const`, `2 = var`, `3 = proc`
+- `name`
+- `val`
+- lexical `level`
+- `addr`
+- `mark` (for scope / availability)
 
-kind (const = 1, var = 2, proc = 3)
+**Supported constructs:**
 
-name, val, lexical level, addr, and mark for scope handling
+- Assignment: `x := expr`
+- Block: `begin ... end`
+- Conditionals: `if ... then ... else ... fi`
+- Loops: `while ... do`
+- I/O: `read x;`, `write expr;`
+- Procedure call: `call procName;`
 
-Supports:
+**Lexical scoping:**
 
-Assignment: x := expr
+- Tracks `current_lex_level`
+- Computes static link depth as  
+  `L = current_lex_level - symbol.level`
 
-begin ... end blocks
+**Code generation:**
 
-if ... then ... else ... fi
+- Generates PM/0-style instructions into an internal `code[]` array
+- Writes final code to `elf.txt`
+- Uses instructions:  
+  `LIT, OPR, LOD, STO, CAL, INC, JMP, JPC, SYS`
 
-while ... do
+**Control flow:**
 
-read x;, write expr;
+- `if / then / else / fi`:
+  - Uses `JPC` and `JMP` with backpatching of `M`
+- `while / do`:
+  - Labels loop start
+  - Uses `JPC` to exit and a backward `JMP` to repeat
 
-call procName;
+**Procedures:**
 
-Implements lexical scoping:
+- At the top level, `program` emits a global `JMP 0 main_start_addr` so the VM starts in `main` and skips procedure bodies.
+- Each `procedure` block:
+  - Starts with a local `JMP 0 0` placeholder
+  - Is patched to jump to the first executable statement after its declarations
 
-Tracks current_lex_level
+**Error handling:**
 
-Computes static link depth as L = current_lex_level - symbol.level
+- Detects:
+  - Undeclared identifiers
+  - Wrong symbol kind (e.g., assigning to a const)
+  - Missing `;`, `then`, `else`, `fi`, etc.
+- Integrates with `skipsym`: if a `1` token appears where a token type is expected, it reports  
+  `Error: Scanning error detected by lexer (skipsym present)`  
+  and writes the message to `elf.txt`.
 
-Generates PM/0 code into an internal code[] array and writes it to elf.txt using instructions:
+---
 
-LIT, OPR, LOD, STO, CAL, INC, JMP, JPC, SYS
+### Virtual Machine (`vm.c`)
 
-Control-flow codegen:
+PM/0-style stack machine:
 
-if/then/else/fi using JPC + JMP with backpatching of M
+- **Process Address Space (PAS):** fixed size, code at the top, stack grows downward
+- **Registers:** `PC`, `BP`, `SP`, and instruction register `IR`
 
-while/do using a loop start label, JPC to exit, and a backward JMP to repeat
+**Static links:**
 
-Procedure support:
+- Uses `base(L)` helper to follow static links for nested lexical scopes.
 
-At the top level, program emits a global JMP 0 main_start_addr so the VM starts in main and skips procedure bodies.
+**Implemented instructions:**
 
-Each procedure block starts with a local JMP 0 0 placeholder, patched to the first executable statement after its declarations.
+- `LIT` – push literal
+- `OPR` – arithmetic / logical / return:
+  - `RTN, ADD, SUB, MUL, DIV`
+  - `EQL, NEQ, LSS, LEQ, GTR, GEQ`
+  - `EVEN`
+- `LOD`, `STO` – load/store variables using static links
+- `CAL`, `RTN` – procedure calls & returns (static/dynamic link + return address)
+- `INC` – allocate locals on the stack
+- `JMP`, `JPC` – unconditional and conditional jumps
+- `SYS` – simple system ops:
+  - `M = 1`: output integer at top of stack
+  - `M = 2`: read integer from stdin
+  - `M = 3`: halt program
 
-Error handling:
+**Tracing:**
 
-Detects grammar and semantic errors (undeclared identifier, wrong kind, missing ;, missing then/else/fi, etc.).
+- After each instruction, prints:  
+  `OP L M PC BP SP` and the current stack contents.
+- Uses `|` markers (via `DIV_LOCATION[]`) to show activation record boundaries.
 
-Integrates with the lexer’s skipsym: if a 1 token appears where a token type is expected, stops with
-Error: Scanning error detected by lexer (skipsym present) and writes the message to elf.txt.
+---
 
-3. Virtual Machine (vm.c)
-
-PM/0-style stack machine with:
-
-Process Address Space (PAS) of fixed size (code at the top, stack grows downward).
-
-Registers: PC, BP, SP, and an instruction register IR.
-
-Uses a base(L) helper to follow static links for nested lexical scopes.
-
-Implements:
-
-LIT – push literal
-
-OPR – arithmetic / logical / return operations:
-
-RTN, ADD, SUB, MUL, DIV
-
-EQL, NEQ, LSS, LEQ, GTR, GEQ
-
-EVEN
-
-LOD, STO – load/store variables using static links
-
-CAL, RTN – procedure calls & returns with static/dynamic links and return address
-
-INC – allocate locals on the stack
-
-JMP, JPC – unconditional and conditional jumps
-
-SYS – simple system operations:
-
-M = 1: output integer at top of stack
-
-M = 2: read integer from stdin
-
-M = 3: halt program
-
-Tracing:
-
-After each instruction, prints: OP L M PC BP SP and the current stack contents.
-
-Uses | markers to show activation record boundaries via DIV_LOCATION[].
-
-Build
+## Build
 
 From the project root:
 
+```bash
 # Linux / macOS (gcc)
 gcc lex.c -o lex
 gcc parser_code_generator.c -o parser_code_generator
 gcc vm.c -o vm
-
+```
 
 On Windows (MinGW / similar):
 
+```bash
 gcc lex.c -o lex.exe
 gcc parser_code_generator.c -o parser_code_generator.exe
 gcc vm.c -o vm.exe
+```
 
-Usage
-1. Lexical analysis
+---
+
+## Usage
+
+### 1. Lexical analysis
 
 Run the lexer on a source file:
 
+```bash
 ./lex input.txt
+```
 
+This reads `input.txt` and produces a token stream in:
 
-This reads input.txt and produces a token stream in:
-
+```text
 tokens.txt
+```
 
-2. Parse + code generation
+---
+
+### 2. Parse + code generation
 
 Run the parser / code generator:
 
+```bash
 ./parser_code_generator
-
+```
 
 This:
 
-Reads tokens.txt
+- Reads `tokens.txt`
+- Prints the assembly code and symbol table to the terminal
+- Writes the final PM/0 code to:
 
-Prints the assembly code and symbol table to the terminal
-
-Writes the final PM/0 code to:
-
+```text
 elf.txt
+```
 
-3. Execute on the VM
+---
+
+### 3. Execute on the VM
 
 Run the virtual machine on the generated code:
 
+```bash
 ./vm elf.txt
-
+```
 
 The VM will:
 
-Execute instructions from elf.txt
+- Execute instructions from `elf.txt`
+- Print each instruction, registers, and stack state
+- Stop when it hits `SYS 0 3` (HALT)
 
-Print each instruction, registers, and stack state
+---
 
-Stop when it hits SYS 0 3 (HALT)
+## Example Program
 
-Example Program
+Here’s a small PL/0-style example program you can use to test the full pipeline:
 
-Here’s a small PL/0-style example program you can use to test the full pipeline (different from the one used during development):
-
+```pl0
 const five = 5;
 var x, y;
 
@@ -226,35 +242,46 @@ begin
   y := x + 3;
   write y;
 end.
-
+```
 
 Save this as:
 
+```text
 input.txt
-
+```
 
 Then run:
 
+```bash
 ./lex input.txt
 ./parser_code_generator
 ./vm elf.txt
-
+```
 
 You should see:
 
-Assembly code printed from parser_code_generator
+Assembly Code:
+  Line     OP      L      M
+     0    JMP      0      3
+     1    INC      0      5
+     2    LIT      0      5
+     3    STO      0      3
+     4    LOD      0      3
+     5    LIT      0      3
+     6    OPR      0      1
+     7    STO      0      4
+     8    LOD      0      4
+     9    SYS      0      1
+    10    SYS      0      3
 
-A symbol table with five, x, and y
+Symbol Table:
 
-The VM eventually printing something like:
+  Kind |       Name |    Val |  Level | Address |   Mark
+--------------------------------------------------------
+     1 |       five |      5 |      0 |      0 |      1
+     2 |          x |      0 |      0 |      3 |      1
+     2 |          y |      0 |      0 |      4 |      1
 
-Output result is: 8
+## Notes
 
-
-(depending on the exact generated PM/0 instructions).
-
-Notes
-
-.exe and .txt build artifacts (like tokens.txt, elf.txt) are ignored via .gitignore; only the C source and core project files are tracked.
-
-This project was implemented as a course assignment, but the structure is clean enough to extend with more language features (arrays, parameters, booleans, etc.) or optimizations in the future.
+- This project was implemented as a course assignment, but the structure is clean enough to extend with more language features (arrays, parameters, booleans, etc.) or optimizations in the future.
