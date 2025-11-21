@@ -101,7 +101,7 @@ int code_index = 0;           // Current index in code array
 char *token;                  // Pointer to store each token
 char errtext[256];            // String to hold error message
 void handleError();           // Function to handle errors
-int current_lex_level = 0;    // Current lexical level
+int current_lex_level = -1;    // Current lexical level
 int main_start_addr = 0;      // Address of main program start
 
 /// Function Prototypes
@@ -123,7 +123,8 @@ void emit(int op, int L, int M);                 // Function to emit PM/0 instru
 void printAssemblyCode();                        // Function to print assembly code
 void printSymbolTable();                         // Function to print symbol table
 void writeAssemblyToFile();                      // Function to write assembly code to elf.txt
-void procedure_declaration();                         // Function to process 'procedure-declaration' rule    
+void procedure_declaration();                    // Function to process 'procedure-declaration' rule    
+void checkSkipsym();                             // Function to check for skipsym
 
 /// Function Implementations
 void printAssemblyCode()
@@ -191,11 +192,15 @@ char *getNextToken()
     {                              // if there are more tokens
         token = strtok(NULL, " "); // get next token
     }
+    return token; // return the current token
+}
+
+void checkSkipsym()
+{
     if(token && strcmp(token, "1") == 0){
         strcpy(errtext, "Error: Scanning error detected by lexer (skipsym present)");
         handleError();
     }
-    return token; // return the current token
 }
 
 int checkSymbolTable(char *name)
@@ -229,25 +234,32 @@ void block()
     current_lex_level++;               // increase lexical level
     int this_lex_level = current_lex_level; // store current lexical level for symbol table entries
 
+    int jmpIdx = -1;
+    if(this_lex_level > 0){
+        emit(JMP, 0, 0);               // emit JMP with placeholder
+        jmpIdx = code_index - 1;        // store index of JMP instruction to main program
+    }
+
     const_declaration();             // process const declarations
     int numVars = var_declaration(); // process var declarations
     procedure_declaration();        // process procedure declarations
 
-    if(this_lex_level == 1) // set main program start address
+    if(this_lex_level == 0) // set main program start address
         main_start_addr = code_index * 3;
+
+    if(this_lex_level > 0 && jmpIdx != -1)
+        code[jmpIdx].M = code_index * 3; // backpatch JMP instruction to main program
 
     emit(INC, 0, 3 + numVars);
 
     statement(); // process statement
 
-    if(this_lex_level > 1){
+    if(this_lex_level > 0)
         emit(OPR, 0, RTN); // emit RTN
-    }
 
     for(int i = element_count -1; i >=0; i--){ // mark all symbols of this lexical level as unavailable
-        if(symbol_table[i].level == this_lex_level){
+        if(symbol_table[i].level == this_lex_level)
             symbol_table[i].mark = 1;
-        }
     }
 
     current_lex_level--; // decrease lexical level
@@ -295,6 +307,7 @@ void const_declaration()
             getNextToken();
             if (!token || atoi(token) != identsym)
             { // error
+                checkSkipsym();
                 strcpy(errtext, "Error: const, var, read, procedure, and call keywords must be followed by identifier");
                 handleError();
             }
@@ -312,6 +325,7 @@ void const_declaration()
             }
             if (getNextToken() == NULL || atoi(token) != numbersym)
             { // error
+                checkSkipsym();
                 strcpy(errtext, "Error: constants must be assigned an integer value");
                 handleError();
             }
@@ -339,6 +353,7 @@ int var_declaration()
             getNextToken();
             if (!token || atoi(token) != identsym)
             { // error
+                checkSkipsym();
                 strcpy(errtext, "Error: const, var, read, procedure, and call keywords must be followed by identifier");
                 handleError();
             }
@@ -540,6 +555,7 @@ void statement()
     { // read statement
         if (getNextToken() == NULL || atoi(token) != identsym)
         { // error
+            checkSkipsym();
             strcpy(errtext, "Error: const, var, read, procedure, and call keywords must be followed by identifier");
             handleError();
         }
@@ -705,10 +721,7 @@ int main(int argc, char *argv[])
 
     // Get the first token
     token = strtok(buffer, " ");
-    if (token && strcmp(token, "1") == 0) { // in case first token is skipsym
-        strcpy(errtext, "Error: Scanning error detected by lexer (skipsym present)");
-        handleError();
-    }
+    checkSkipsym();        // Check for skipsym error in case first token is skipsym
 
     program();             // Start parsing from the 'program' rule
     printAssemblyCode();   // Print the generated assembly code
