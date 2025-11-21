@@ -260,6 +260,7 @@ Then run:
 
 You should see:
 
+```text
 Assembly Code:
   Line     OP      L      M
      0    JMP      0      3
@@ -276,12 +277,16 @@ Assembly Code:
 
 Symbol Table:
 
-Kind |       Name |    Val |  Level | Address |   Mark
+  Kind |       Name |    Val |  Level | Address |   Mark
 --------------------------------------------------------
-   1 |       five |      5 |      0 |      0 |      1
-   2 |          x |      0 |      0 |      3 |      1
-   2 |          y |      0 |      0 |      4 |      1
+     1 |       five |      5 |      0 |      0 |      1
+     2 |          x |      0 |      0 |      3 |      1
+     2 |          y |      0 |      0 |      4 |      1
+```
+
+---
 
 ## Notes
 
+- `.exe` and `.txt` build artifacts (like `tokens.txt`, `elf.txt`) are ignored via `.gitignore`; only the C source and core project files are tracked.
 - This project was implemented as a course assignment, but the structure is clean enough to extend with more language features (arrays, parameters, booleans, etc.) or optimizations in the future.
