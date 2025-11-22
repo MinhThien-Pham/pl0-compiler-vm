@@ -125,6 +125,7 @@ void printSymbolTable();                         // Function to print symbol tab
 void writeAssemblyToFile();                      // Function to write assembly code to elf.txt
 void procedure_declaration();                    // Function to process 'procedure-declaration' rule    
 void checkSkipsym();                             // Function to check for skipsym
+int checkSymbolAtCurrentLevel(char *name, int current_lex_level); // Function to check symbol at current level
 
 /// Function Implementations
 void printAssemblyCode()
@@ -205,10 +206,22 @@ void checkSkipsym()
 
 int checkSymbolTable(char *name)
 {
-    for(int element_idx = element_count -1; element_idx >=0; element_idx--){
-        if(symbol_table[element_idx].mark == 0 && strcmp(symbol_table[element_idx].name, name) == 0){
-            return element_idx;
+    for(int i = element_count -1; i >=0; i--){
+        if(symbol_table[i].mark == 0 && strcmp(symbol_table[i].name, name) == 0){
+            return i;
         }
+    }
+    return -1; // not found
+}
+
+int checkSymbolAtCurrentLevel(char *name, int current_lex_level)
+{
+    for(int i = element_count -1; i >=0; i--){
+        if(symbol_table[i].mark == 0 && symbol_table[i].level == current_lex_level && strcmp(symbol_table[i].name, name) == 0){
+            return i;
+        }
+        if(symbol_table[i].level < current_lex_level)
+            break;
     }
     return -1; // not found
 }
@@ -313,7 +326,7 @@ void const_declaration()
             }
             char ident_name[12];                // to hold identifier name
             strcpy(ident_name, getNextToken()); // consume identsym and move to identifier / name lexeme then copy the name
-            if (checkSymbolTable(ident_name) != -1)
+            if (checkSymbolAtCurrentLevel(ident_name, current_lex_level) != -1)
             { // error
                 strcpy(errtext, "Error: symbol name has already been declared");
                 handleError();
@@ -357,7 +370,7 @@ int var_declaration()
                 strcpy(errtext, "Error: const, var, read, procedure, and call keywords must be followed by identifier");
                 handleError();
             }
-            if (checkSymbolTable(getNextToken()) != -1)
+            if (checkSymbolAtCurrentLevel(getNextToken(), current_lex_level) != -1)
             { // error
                 strcpy(errtext, "Error: symbol name has already been declared");
                 handleError();
@@ -388,7 +401,7 @@ void procedure_declaration()
             handleError();
         }
 
-        if (checkSymbolTable(getNextToken()) != -1)
+        if (checkSymbolAtCurrentLevel(getNextToken(), current_lex_level) != -1)
         { // error
             strcpy(errtext, "Error: symbol name has already been declared");
             handleError();
